@@ -42,7 +42,7 @@ export interface QueryBuilderOptions {
 	timeZone?: string;
 }
 
-export type FieldType = 'term' | 'range' | 'text';
+export type FieldType = 'term' | 'range' | 'text' | 'contains';
 export type LogicalConnect = 'AND' | 'OR';
 
 export interface FieldConfig {

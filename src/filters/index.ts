@@ -5,6 +5,7 @@ import type {
 	QueryBuilderOptions,
 } from '../types.js';
 
+import { ContainsFilter } from './contains.js';
 import { RangeFilter } from './range.js';
 import { TermFilter } from './term.js';
 import { TextFilter } from './text.js';
@@ -20,6 +21,7 @@ export class Filters implements Filter {
 			term: new TermFilter(),
 			range: new RangeFilter(),
 			text: new TextFilter(),
+			contains: new ContainsFilter(),
 		};
 	}
 
