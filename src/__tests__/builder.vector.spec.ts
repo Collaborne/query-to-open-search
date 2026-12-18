@@ -60,27 +60,51 @@ describe('QueryToOpenSearchBuilder vector search', () => {
 		});
 	});
 
-	test.each([
-		[
-			'date:now_sub_7d-now',
-			'2026-04-30T10:00:00.000Z',
-			'2026-05-07T10:00:00.000Z',
-		],
-		[
-			'date:cal.m.now-now',
-			'2026-04-30T22:00:00.000Z',
-			'2026-05-07T10:00:00.000Z',
-		],
-	])('uses a fixed reference time for %s', async (queryString, gte, lte) => {
-		const translator = new QueryToOpenSearchBuilder(CONFIG, {
-			now: () => new Date('2026-05-07T10:00:00.000Z'),
-			timeZone: 'Europe/Amsterdam',
-		});
-		const query = (await translator.build(queryString))
-			.query as OpenSearchFilters;
-
-		expect(query.bool.must).toEqual([{ range: { createdAt: { gte, lte } } }]);
+	const referenceTime = '2026-05-07T10:00:00.000Z';
+	const range = (gte: string, lte = referenceTime) => ({
+		range: { createdAt: { gte, lte } },
 	});
+	const lastWeek = range('2026-04-30T10:00:00.000Z');
+
+	test.each([
+		['date:now_sub_7d-now', [lastWeek], []],
+		['date:cal.m.now-now', [range('2026-04-30T22:00:00.000Z')], []],
+		['-date:now_sub_7d-now', [], [lastWeek]],
+		[
+			'date:now_sub_30d-now -date:now_sub_7d-now',
+			[range('2026-04-07T10:00:00.000Z')],
+			[lastWeek],
+		],
+		[
+			'-date:cal.d.prev-cal.d.now',
+			[],
+			[range('2026-05-05T22:00:00.000Z', '2026-05-06T21:59:59.999Z')],
+		],
+		['date:now_sub_30d-now date:now_sub_7d-now', [lastWeek], []],
+		['date:now_sub_30d-now-now', [], []],
+		['date:now-now,now-now -date:now-now,now-now', [], []],
+	])(
+		'uses a fixed reference time for %s',
+		async (queryString, must, mustNot) => {
+			const toEmbedding = vi
+				.fn<() => Promise<number[]>>()
+				.mockResolvedValue([0, 1]);
+			const translator = new QueryToOpenSearchBuilder(
+				{
+					...CONFIG,
+					vectorSearch: { embeddingField: 'embeddingField', toEmbedding },
+				},
+				{
+					now: () => new Date(referenceTime),
+					timeZone: 'Europe/Amsterdam',
+				},
+			);
+			const { query } = await translator.build(queryString);
+
+			expect(query).toEqual({ bool: { must, must_not: mustNot } });
+			expect(toEmbedding).not.toHaveBeenCalled();
+		},
+	);
 
 	test('uses vector search without building a text query', async () => {
 		const embedding = [0, 1];
