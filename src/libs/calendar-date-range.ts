@@ -218,6 +218,46 @@ function parseCalendarEndpoint(value?: string): CalendarEndpoint | undefined {
 	};
 }
 
+export function resolveLocalDateRange(
+	value: string,
+	timeZone?: string,
+): CalendarDateRange | undefined {
+	const match = value.match(/^(\d{4})_(\d{2})_(\d{2})$/);
+	if (!match) {
+		return undefined;
+	}
+
+	const [, year, month, day] = match;
+	const localDate = {
+		year: Number(year),
+		month: Number(month),
+		day: Number(day),
+	};
+	const normalizedDate = addLocalDays(localDate, 0);
+	if (
+		normalizedDate.year !== localDate.year ||
+		normalizedDate.month !== localDate.month ||
+		normalizedDate.day !== localDate.day
+	) {
+		return undefined;
+	}
+
+	const resolvedTimeZone = getTimeZone(timeZone);
+	const from = localDateToUtc({
+		...localDate,
+		hour: 0,
+		minute: 0,
+		timeZone: resolvedTimeZone,
+	});
+	const nextMidnight = localDateToUtc({
+		...addLocalDays(localDate, 1),
+		hour: 0,
+		minute: 0,
+		timeZone: resolvedTimeZone,
+	});
+	return { from, to: new Date(nextMidnight.getTime() - 1) };
+}
+
 export function resolveCalendarDateRange({
 	from,
 	to,

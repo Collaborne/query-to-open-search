@@ -1,4 +1,7 @@
-import { resolveCalendarDateRange } from './calendar-date-range.js';
+import {
+	resolveCalendarDateRange,
+	resolveLocalDateRange,
+} from './calendar-date-range.js';
 
 describe('resolveCalendarDateRange', () => {
 	it.each([
@@ -119,5 +122,38 @@ describe('resolveCalendarDateRange', () => {
 
 		expect(range?.from.toISOString()).toBe('2023-12-31T23:00:00.000Z');
 		expect(range?.to.toISOString()).toBe('2024-12-31T22:59:59.999Z');
+	});
+});
+
+describe('resolveLocalDateRange', () => {
+	it.each([
+		[
+			'2026_05_07',
+			'Europe/Amsterdam',
+			{
+				from: new Date('2026-05-06T22:00:00.000Z'),
+				to: new Date('2026-05-07T21:59:59.999Z'),
+			},
+		],
+		[
+			'2026_03_29',
+			'Europe/Amsterdam',
+			{
+				from: new Date('2026-03-28T23:00:00.000Z'),
+				to: new Date('2026-03-29T21:59:59.999Z'),
+			},
+		],
+		['2026_02_30', undefined, undefined],
+		['2026_05_07T00:00:00Z', undefined, undefined],
+		[
+			'2026_05_07',
+			undefined,
+			{
+				from: new Date('2026-05-07T00:00:00.000Z'),
+				to: new Date('2026-05-07T23:59:59.999Z'),
+			},
+		],
+	])('resolves local date %s in timezone %s', (value, timeZone, expected) => {
+		expect(resolveLocalDateRange(value, timeZone)).toEqual(expected);
 	});
 });
