@@ -11,6 +11,8 @@ import type {
 const CONFIG: EntityConfig = {
 	fields: {
 		tag: { type: 'term', indexField: 'tags', logicalConnect: 'AND' },
+		source: { type: 'term', indexField: 'source' },
+		date: { type: 'range', indexField: 'createdAt' },
 		title: { type: 'text', indexField: 'title' },
 		description: { type: 'text', indexField: 'description' },
 	},
@@ -20,6 +22,66 @@ const CONFIG: EntityConfig = {
 };
 
 describe('QueryToOpenSearchBuilder vector search', () => {
+	test('handles two quoted filters without free-text search', async () => {
+		const translator = new QueryToOpenSearchBuilder(CONFIG);
+		const query = (
+			await translator.build(
+				'tag:"billing" source:"___label#Support___Feedback"',
+			)
+		).query as OpenSearchFilters;
+
+		expect(query.bool.must).toEqual([
+			{ term: { tags: 'billing' } },
+			{ term: { source: '___label#Support___Feedback' } },
+		]);
+	});
+
+	test('only searches genuine quoted free text alongside quoted filters', async () => {
+		const translator = new QueryToOpenSearchBuilder(CONFIG);
+		const query = (
+			await translator.build(
+				'tag:"billing" source:"___label#Support___Feedback" "refund delays"',
+			)
+		).query as OpenSearchFilters;
+
+		expect(query.bool.must).toHaveLength(3);
+		expect(query.bool.must).toContainEqual({ term: { tags: 'billing' } });
+		expect(query.bool.must).toContainEqual({
+			term: { source: '___label#Support___Feedback' },
+		});
+		expect(query.bool.must).toContainEqual({
+			bool: {
+				minimum_should_match: 1,
+				should: [
+					{ match_phrase: { title: 'refund delays' } },
+					{ match_phrase: { description: 'refund delays' } },
+				],
+			},
+		});
+	});
+
+	test.each([
+		[
+			'date:now_sub_7d-now',
+			'2026-04-30T10:00:00.000Z',
+			'2026-05-07T10:00:00.000Z',
+		],
+		[
+			'date:cal.m.now-now',
+			'2026-04-30T22:00:00.000Z',
+			'2026-05-07T10:00:00.000Z',
+		],
+	])('uses a fixed reference time for %s', async (queryString, gte, lte) => {
+		const translator = new QueryToOpenSearchBuilder(CONFIG, {
+			now: () => new Date('2026-05-07T10:00:00.000Z'),
+			timeZone: 'Europe/Amsterdam',
+		});
+		const query = (await translator.build(queryString))
+			.query as OpenSearchFilters;
+
+		expect(query.bool.must).toEqual([{ range: { createdAt: { gte, lte } } }]);
+	});
+
 	test('uses vector search without building a text query', async () => {
 		const embedding = [0, 1];
 		const fields = [...CONFIG.traditionalSearch.fields];

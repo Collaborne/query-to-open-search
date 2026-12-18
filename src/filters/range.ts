@@ -23,10 +23,11 @@ export class RangeFilter implements Filter<RangeValue> {
 		value: RangeValue,
 		options?: QueryBuilderOptions,
 	) {
+		const now = options?.now?.() ?? new Date();
 		const calendarRange = resolveCalendarDateRange({
 			from: value.from,
 			to: value.to,
-			now: options?.now?.() ?? new Date(),
+			now,
 			timeZone: options?.timeZone,
 		});
 		if (calendarRange) {
@@ -39,8 +40,8 @@ export class RangeFilter implements Filter<RangeValue> {
 			];
 		}
 
-		const from = parseDateTerm(value.from);
-		const to = parseDateTerm(value.to);
+		const from = parseDateTerm(value.from, () => now);
+		const to = parseDateTerm(value.to, () => now);
 
 		if (!from || !to) {
 			return [];

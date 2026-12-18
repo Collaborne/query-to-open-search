@@ -10,20 +10,21 @@ export function getQuotedTexts(text: string) {
 	}
 
 	// Find quoted text (but ignore if it's the value of a keyword query)
-	const regex = /(?<!\w:)"((?:[^"\\]|\\.)*)"/g;
-	const matches = text.match(regex);
-	if (!matches) {
-		return [];
-	}
+	const regex = /"((?:[^"\\]|\\.)*)"/g;
+	const matches = text.matchAll(regex);
 
 	const quotedTexts: string[] = [];
 
-	matches.forEach(match => {
-		const quotedText = match.slice(1, -1).replace(/\\"/g, '"');
+	for (const match of matches) {
+		if (/\w:$/.test(text.slice(0, match.index))) {
+			continue;
+		}
+
+		const quotedText = match[1].replace(/\\"/g, '"');
 		if (quotedText.length === 0) {
-			return;
+			continue;
 		}
 		quotedTexts.push(quotedText);
-	});
+	}
 	return quotedTexts;
 }
