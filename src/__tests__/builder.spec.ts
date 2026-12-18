@@ -111,10 +111,13 @@ describe('SearchQueryToOpenSearchFilterTranslator', () => {
 
 		const queryString =
 			'date:2023_09_06T00:00:00.000Z-2023_10_15T00:00:00.000Z';
-		const query = (await translator.build(queryString))
-			.query as OpenSearchFilters;
-
-		expect(query.bool.must).toContainEqual({
+		const { query, parsedQuery } = await translator.build(queryString);
+		expect(parsedQuery?.offsets).toBeUndefined();
+		expect(parsedQuery?.date).toEqual({
+			from: '2023_09_06T00:00:00.000Z',
+			to: '2023_10_15T00:00:00.000Z',
+		});
+		expect((query as OpenSearchFilters).bool.must).toContainEqual({
 			range: {
 				createdAt: {
 					gte: '2023-09-06T00:00:00.000Z',

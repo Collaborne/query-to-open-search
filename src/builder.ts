@@ -15,23 +15,55 @@ import type {
 } from './types.js';
 
 const OPTIONS: SearchParserOptions = {
-	offsets: false,
+	offsets: true,
 	alwaysArray: true,
 };
 
-function parseQueryString(queryString: string, entityConfig: EntityConfig) {
-	const keywords = Object.entries(entityConfig.fields)
-		.filter(([, config]) => config.type !== 'range')
-		.map(([key]) => key);
-	const ranges = Object.entries(entityConfig.fields)
-		.filter(([, config]) => config.type === 'range')
-		.map(([key]) => key);
+function convertRangeFields(
+	parsedQuery: SearchParserResult,
+	queryString: string,
+	entityConfig: EntityConfig,
+) {
+	// Keyword arrays flatten comma-separated values. Offsets preserve each
+	// original value and its position, so repeated ranges still use the last one.
+	for (const offset of parsedQuery.offsets ?? []) {
+		if (
+			!('keyword' in offset) ||
+			entityConfig.fields[offset.keyword]?.type !== 'range'
+		) {
+			continue;
+		}
 
-	return parse(queryString, {
+		const value = offset.value ?? '';
+		const endpoints = value.split('-');
+		let range: { from: string; to?: string } = { from: value };
+		if (endpoints.length === 2) {
+			const [from, to] = endpoints;
+			range = { from, to };
+		}
+
+		// The parser's keyword offset starts after the exclusion prefix.
+		const isExcluded = queryString[offset.offsetStart - 1] === '-';
+		if (isExcluded) {
+			parsedQuery.exclude ??= {};
+			parsedQuery.exclude[offset.keyword] = range;
+		} else {
+			parsedQuery[offset.keyword] = range;
+		}
+	}
+
+	delete parsedQuery.offsets;
+}
+
+function parseQueryString(queryString: string, entityConfig: EntityConfig) {
+	const parsedQuery = parse(queryString, {
 		...OPTIONS,
-		keywords,
-		ranges,
+		keywords: Object.keys(entityConfig.fields),
 	});
+	if (typeof parsedQuery !== 'string') {
+		convertRangeFields(parsedQuery, queryString, entityConfig);
+	}
+	return parsedQuery;
 }
 
 function getFreeText(
