@@ -1,6 +1,30 @@
 import { resolveCalendarDateRange } from './calendar-date-range.js';
 
 describe('resolveCalendarDateRange', () => {
+	it.each([
+		[
+			'cal.m.now',
+			'now',
+			'2026-04-30T22:00:00.000Z',
+			'2026-05-07T10:00:00.000Z',
+		],
+		[
+			'2026_04_01T00:00:00Z',
+			'cal.m.now',
+			'2026-04-01T00:00:00.000Z',
+			'2026-04-30T21:59:59.999Z',
+		],
+	])('resolves mixed range %s to %s', (from, to, expectedFrom, expectedTo) => {
+		const range = resolveCalendarDateRange({
+			from,
+			to,
+			now: new Date('2026-05-07T10:00:00.000Z'),
+			timeZone: 'Europe/Amsterdam',
+		});
+
+		expect(range?.from.toISOString()).toBe(expectedFrom);
+		expect(range?.to.toISOString()).toBe(expectedTo);
+	});
 	it('resolves last yesterday in an IANA timezone', () => {
 		const range = resolveCalendarDateRange({
 			from: 'cal.d.prev@00:00',

@@ -1,3 +1,5 @@
+import { parseDateTerm } from './parse-date-term.js';
+
 const DEFAULT_TIME_ZONE = 'UTC';
 
 export interface CalendarDateRange {
@@ -224,12 +226,29 @@ export function resolveCalendarDateRange({
 }: CalendarDateRangeParams): CalendarDateRange | undefined {
 	const fromEndpoint = parseCalendarEndpoint(from);
 	const toEndpoint = parseCalendarEndpoint(to);
-	if (!fromEndpoint || !toEndpoint) {
+	if (!fromEndpoint && !toEndpoint) {
 		return undefined;
 	}
 
 	const resolvedTimeZone = getTimeZone(timeZone);
-	const resolvedFrom = getEndpointDate(fromEndpoint, now, resolvedTimeZone);
-	const resolvedTo = getEndpointDate(toEndpoint, now, resolvedTimeZone);
-	return { from: resolvedFrom, to: new Date(resolvedTo.getTime() - 1) };
+	let resolvedFrom: Date | null;
+	if (fromEndpoint) {
+		resolvedFrom = getEndpointDate(fromEndpoint, now, resolvedTimeZone);
+	} else {
+		resolvedFrom = parseDateTerm(from, () => now);
+	}
+
+	let resolvedTo: Date | null;
+	if (toEndpoint) {
+		const boundary = getEndpointDate(toEndpoint, now, resolvedTimeZone);
+		resolvedTo = new Date(boundary.getTime() - 1);
+	} else {
+		resolvedTo = parseDateTerm(to, () => now);
+	}
+
+	if (!resolvedFrom || !resolvedTo) {
+		return undefined;
+	}
+
+	return { from: resolvedFrom, to: resolvedTo };
 }
